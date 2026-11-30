@@ -235,7 +235,7 @@ export const adminCancelOrder = async (req: NextRequest, { id }: Params) => {
         throw new AppError("Only cash-on-delivery orders that are unpaid and haven't shipped can be cancelled", 400);
     }
     await logActivity(adminId, "cancel_order", id, `Order #${id.slice(-6)}`);
-    emailOrderCancelled(id);
+    await emailOrderCancelled(id);
 
       return NextResponse.json({ success: true, message });
 };

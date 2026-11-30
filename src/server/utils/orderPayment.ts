@@ -112,7 +112,7 @@ export const syncCheckout = async (order: HydratedDocument<IOrder>) => {
             {_id: order._id, paymentStatus: "pending"},
             { $set: {paymentStatus: "paid", paymentIntentId: paymentIntentOf(session)}}
         );
-        if (paid) emailOrderPlaced(order.id);
+        if (paid) await emailOrderPlaced(order.id);
     } else if (session.status === "expired"){
         await releaseOrder(order._id);
     } else {

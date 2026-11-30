@@ -144,7 +144,7 @@ export const createOrder = async (req: NextRequest) => {
     });
 
     if (paymentMethod === "COD") {
-        emailOrderPlaced(order.id);
+        await emailOrderPlaced(order.id);
         return NextResponse.json({ success: true, message: "Order placed", data: order }, { status: 201 });
     }
 
@@ -341,7 +341,7 @@ export const updateSellingStatus = async (req: NextRequest, { id }: Params) => {
         order.shippedAt = new Date();
     }
     await order.save();
-    if (justShipped) emailOrderShipped(order.id);
+    if (justShipped) await emailOrderShipped(order.id);
 
     return NextResponse.json({
         success: true,

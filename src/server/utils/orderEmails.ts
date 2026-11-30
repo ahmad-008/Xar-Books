@@ -1,4 +1,3 @@
-import { after } from "next/server";
 import { Order } from "../models/Order";
 import { User } from "../models/User";
 import { sendEmail } from "./sendEmail";
@@ -27,50 +26,57 @@ const loadOrder = async (orderId: string) => {
     return { order, buyer: person(order.buyer), person, number: orderId.slice(-6) };
 };
 
+const logError = (error: unknown) => console.error("Order email failed:", error instanceof Error ? error.message : error);
+
 const send = async (to: string | undefined, subject: string, html: string) => {
     if (!to) return;
     try {
         await sendEmail(to, subject, html);
+        console.log("Order email sent:", subject);
     } catch (error) {
-        console.error("Order email failed:", error instanceof Error ? error.message : error);
+        logError(error);
     }
 };
 
+const safely = (task: () => Promise<void>) => task().catch(logError);
+
 export const emailOrderPlaced = (orderId: string) =>
-    after(async () => {
+    safely(async () => {
         const data = await loadOrder(orderId);
         if (!data) return;
         const { order, buyer, person, number } = data;
 
-        await send(
-            buyer?.email,
-            `Order #${number} confirmed`,
-            `<p>Hi ${escapeHtml(buyer?.name ?? "")},</p>
-             <p>Thanks for your order! The seller will ship it soon.</p>
-             ${bookList(order.items)}
-             <p>Total: ${money(order.totalAmount)} (${order.paymentMethod === "COD" ? "cash on delivery" : "paid by card"})</p>
-             ${link("/account/orders", "View your order")}`
-        );
-
         const sellerIds = [...new Set(order.items.map((item) => item.seller.toString()))];
-        for (const sellerId of sellerIds) {
-            const seller = person(sellerId);
-            const items = order.items.filter((item) => item.seller.toString() === sellerId);
-            await send(
-                seller?.email,
-                `You sold ${items.length === 1 ? "a book" : `${items.length} books`} on Xar Books`,
-                `<p>Hi ${escapeHtml(seller?.name ?? "")},</p>
-                 <p>Good news! Order #${number} includes your ${items.length === 1 ? "book" : "books"}:</p>
-                 ${bookList(items)}
-                 <p>Ship to: ${escapeHtml(order.shippingAddress.fullName)}, ${escapeHtml(order.shippingAddress.city)}, ${escapeHtml(order.shippingAddress.country)}</p>
-                 <p>Please ship it soon and mark it as shipped on your sales page.</p>
-                 ${link("/account/sales", "Open your sales")}`
-            );
-        }
+
+        await Promise.all([
+            send(
+                buyer?.email,
+                `Order #${number} confirmed`,
+                `<p>Hi ${escapeHtml(buyer?.name ?? "")},</p>
+                 <p>Thanks for your order! The seller will ship it soon.</p>
+                 ${bookList(order.items)}
+                 <p>Total: ${money(order.totalAmount)} (${order.paymentMethod === "COD" ? "cash on delivery" : "paid by card"})</p>
+                 ${link("/account/orders", "View your order")}`
+            ),
+            ...sellerIds.map((sellerId) => {
+                const seller = person(sellerId);
+                const items = order.items.filter((item) => item.seller.toString() === sellerId);
+                return send(
+                    seller?.email,
+                    `You sold ${items.length === 1 ? "a book" : `${items.length} books`} on Xar Books`,
+                    `<p>Hi ${escapeHtml(seller?.name ?? "")},</p>
+                     <p>Good news! Order #${number} includes your ${items.length === 1 ? "book" : "books"}:</p>
+                     ${bookList(items)}
+                     <p>Ship to: ${escapeHtml(order.shippingAddress.fullName)}, ${escapeHtml(order.shippingAddress.city)}, ${escapeHtml(order.shippingAddress.country)}</p>
+                     <p>Please ship it soon and mark it as shipped on your sales page.</p>
+                     ${link("/account/sales", "Open your sales")}`
+                );
+            }),
+        ]);
     });
 
 export const emailOrderShipped = (orderId: string) =>
-    after(async () => {
+    safely(async () => {
         const data = await loadOrder(orderId);
         if (!data) return;
         const { order, buyer, number } = data;
@@ -87,7 +93,7 @@ export const emailOrderShipped = (orderId: string) =>
     });
 
 export const emailOrderCancelled = (orderId: string) =>
-    after(async () => {
+    safely(async () => {
         const data = await loadOrder(orderId);
         if (!data) return;
         const { order, buyer, number } = data;

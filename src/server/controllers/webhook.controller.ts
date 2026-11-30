@@ -35,7 +35,7 @@ export const stripeWebhook = async (req: NextRequest) => {
             { stripeSessionId: session.id, paymentStatus: "pending" },
             { $set: { paymentStatus: "paid", paymentIntentId } }
         );
-        if (paid) emailOrderPlaced(paid.id);
+        if (paid) await emailOrderPlaced(paid.id);
     }
 
     if (event.type === "checkout.session.expired") {
