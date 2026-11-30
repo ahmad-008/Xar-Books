@@ -67,16 +67,17 @@ export const releaseOrder = async (orderId: Types.ObjectId | string) => {
     });
 };
 
-export const markOrderRefunded = async (paymentIntentId: string) => {
-    await mongoose.connection.transaction(async (session) => {
+export const markOrderRefunded = (paymentIntentId: string) =>
+    mongoose.connection.transaction(async (session) => {
         const order = await Order.findOneAndUpdate(
             { paymentIntentId, paymentStatus: "paid" },
             { $set: { paymentStatus: "refunded" } },
             { session, returnDocument: "after" }
         );
+        if (!order) return null;
 
-        const hasShipped = order?.items.some((item) => item.status === "shipped" || item.status === "delivered");
-        if (!order || order.orderStatus !== "processing" || hasShipped) return;
+        const hasShipped = order.items.some((item) => item.status === "shipped" || item.status === "delivered");
+        if (order.orderStatus !== "processing" || hasShipped) return { orderId: order.id as string, cancelled: false };
 
         await Order.updateOne({ _id: order._id }, { $set: { orderStatus: "cancelled" } }, { session });
         await Product.updateMany(
@@ -84,8 +85,8 @@ export const markOrderRefunded = async (paymentIntentId: string) => {
             { $set: { isSold: false } },
             { session }
         );
+        return { orderId: order.id as string, cancelled: true };
     });
-};
 
 const paymentIntentOf = (session: Stripe.Checkout.Session) =>
     typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;

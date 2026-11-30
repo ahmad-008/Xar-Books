@@ -92,22 +92,60 @@ export const emailOrderShipped = (orderId: string) =>
         );
     });
 
-export const emailOrderCancelled = (orderId: string) =>
+const refundNote = (amount: number) =>
+    `<p>${money(amount)} has been refunded to your card. It can take 5 to 10 business days to show.</p>`;
+
+export const emailOrderCancelled = (orderId: string, reason = "") =>
     safely(async () => {
         const data = await loadOrder(orderId);
         if (!data) return;
         const { order, buyer, number } = data;
-        const refund = order.paymentStatus === "refunded"
-            ? `<p>${money(order.totalAmount)} has been refunded to your card. It can take 5 to 10 business days to show.</p>`
-            : "";
 
         await send(
             buyer?.email,
             `Order #${number} was cancelled`,
             `<p>Hi ${escapeHtml(buyer?.name ?? "")},</p>
-             <p>Your order was cancelled:</p>
+             <p>Your order was cancelled${reason ? ` because ${reason}` : ""}:</p>
              ${bookList(order.items)}
-             ${refund}
+             ${order.paymentStatus === "refunded" ? refundNote(order.totalAmount) : ""}
+             ${link("/account/orders", "View your orders")}`
+        );
+    });
+
+export const emailOrderRefunded = (orderId: string) =>
+    safely(async () => {
+        const data = await loadOrder(orderId);
+        if (!data) return;
+        const { order, buyer, number } = data;
+
+        await send(
+            buyer?.email,
+            `Refund for order #${number}`,
+            `<p>Hi ${escapeHtml(buyer?.name ?? "")},</p>
+             <p>We refunded your order:</p>
+             ${bookList(order.items.filter((item) => item.status !== "cancelled"))}
+             ${refundNote(order.totalAmount)}
+             ${link("/account/orders", "View your orders")}`
+        );
+    });
+
+export const emailBooksRejected = (orderId: string, sellerId: string) =>
+    safely(async () => {
+        const data = await loadOrder(orderId);
+        if (!data) return;
+        const { order, buyer, number } = data;
+        const rejected = order.items.filter((item) => item.seller.toString() === sellerId && item.status === "cancelled");
+        const whole = order.orderStatus === "cancelled";
+
+        await send(
+            buyer?.email,
+            whole ? `Order #${number} was cancelled` : `Part of order #${number} was cancelled`,
+            `<p>Hi ${escapeHtml(buyer?.name ?? "")},</p>
+             <p>Sorry, the seller can't send ${rejected.length === 1 ? "this book" : "these books"}:</p>
+             ${bookList(rejected)}
+             <p>${whole
+                ? "Your order was cancelled, so you don't need to pay anything."
+                : `The rest of your order is still going ahead. New total: ${money(order.totalAmount)} (cash on delivery).`}</p>
              ${link("/account/orders", "View your orders")}`
         );
     });
