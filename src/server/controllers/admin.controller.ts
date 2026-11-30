@@ -12,7 +12,7 @@ import { markDelivered } from "../jobs/autoConfirmDelivery";
 import { ActivityLog } from "../models/ActivityLog";
 import { logActivity } from "../utils/activity";
 import { cancelOrderWithRefund } from "../utils/orderPayment";
-import { emailOrderCancelled } from "../utils/orderEmails";
+import { emailOrderCancelled, emailSellersCancelled } from "../utils/orderEmails";
 
 
 const SALES_DAYS = 30;
@@ -228,14 +228,18 @@ export const adminCancelOrder = async (req: NextRequest, { id }: Params) => {
     }
 
     let message = "Order cancelled";
+    let sellers: string[] | undefined;
     if(order.paymentMethod === "Card"){
         const cancelled = await cancelOrderWithRefund(id);
         if (cancelled.paymentStatus === "refunded") message = "Order cancelled and refunded";
-    } else if(!(await cancelCodOrder(id))){
-        throw new AppError("Only cash-on-delivery orders that are unpaid and haven't shipped can be cancelled", 400);
+    } else {
+        sellers = (await cancelCodOrder(id)) ?? undefined;
+        if (!sellers) {
+            throw new AppError("Only cash-on-delivery orders that are unpaid and haven't shipped can be cancelled", 400);
+        }
     }
     await logActivity(adminId, "cancel_order", id, `Order #${id.slice(-6)}`);
-    await emailOrderCancelled(id);
+    await Promise.all([emailOrderCancelled(id), emailSellersCancelled(id, "", sellers)]);
 
       return NextResponse.json({ success: true, message });
 };

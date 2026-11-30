@@ -2,7 +2,7 @@ import mongoose, {Types} from "mongoose";
 import {connectDB} from "../config/db";
 import {Order} from "../models/Order";
 import {Product} from "../models/Product";
-import {emailOrderCancelled} from "../utils/orderEmails";
+import {emailOrderCancelled, emailSellersCancelled} from "../utils/orderEmails";
 
 const STALE_DAYS = 7;
 
@@ -20,11 +20,11 @@ export const cancelCodOrder = (id: Types.ObjectId | string) =>
         {$set: {orderStatus: "cancelled", paymentStatus: "failed", "items.$[].status": "cancelled"}},
         {session}
         );
-        if (!order) return false;
+        if (!order) return null;
 
-        const stillHeld = order.items.filter((item)=> item.status !== "cancelled").map((item)=> item.product);
-        await Product.updateMany({_id: {$in: stillHeld}}, {$set: {isSold: false}}, {session});
-        return true;
+        const stillHeld = order.items.filter((item)=> item.status !== "cancelled");
+        await Product.updateMany({_id: {$in: stillHeld.map((item)=> item.product)}}, {$set: {isSold: false}}, {session});
+        return stillHeld.map((item)=> item.seller.toString());
     });
 
 export const cancelStaleCodOrders = async () => {
@@ -34,12 +34,16 @@ export const cancelStaleCodOrders = async () => {
 
     const orders = await Order.find({...OPEN_COD_ORDER, createdAt: {$lt: cutoff}}).select("_id");
 
+    const reason = `because it wasn't shipped within ${STALE_DAYS} days`;
     let cancelled = 0;
     for (const {_id} of orders){
-        if (await cancelCodOrder(_id)) {
-            cancelled++;
-            await emailOrderCancelled(_id.toString(), `it wasn't shipped within ${STALE_DAYS} days`);
-        }
+        const sellers = await cancelCodOrder(_id);
+        if (!sellers) continue;
+        cancelled++;
+        await Promise.all([
+            emailOrderCancelled(_id.toString(), reason),
+            emailSellersCancelled(_id.toString(), reason, sellers),
+        ]);
     }
     return cancelled;
 

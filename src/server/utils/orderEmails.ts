@@ -105,10 +105,37 @@ export const emailOrderCancelled = (orderId: string, reason = "") =>
             buyer?.email,
             `Order #${number} was cancelled`,
             `<p>Hi ${escapeHtml(buyer?.name ?? "")},</p>
-             <p>Your order was cancelled${reason ? ` because ${reason}` : ""}:</p>
+             <p>Your order was cancelled${reason ? ` ${reason}` : ""}:</p>
              ${bookList(order.items)}
              ${order.paymentStatus === "refunded" ? refundNote(order.totalAmount) : ""}
              ${link("/account/orders", "View your orders")}`
+        );
+    });
+
+export const emailSellersCancelled = (orderId: string, reason = "", sellerIds?: string[]) =>
+    safely(async () => {
+        const data = await loadOrder(orderId);
+        if (!data) return;
+        const { order, person, number } = data;
+        if (order.paymentMethod === "Card" && order.paymentStatus !== "refunded") return;
+
+        const sellers = sellerIds ?? order.items.filter((item) => item.status !== "cancelled").map((item) => item.seller.toString());
+
+        await Promise.all(
+            [...new Set(sellers)].map((sellerId) => {
+                const seller = person(sellerId);
+                const items = order.items.filter((item) => item.seller.toString() === sellerId);
+                const one = items.length === 1;
+                return send(
+                    seller?.email,
+                    `Order #${number} was cancelled: please don't ship`,
+                    `<p>Hi ${escapeHtml(seller?.name ?? "")},</p>
+                     <p>Order #${number} was cancelled${reason ? ` ${reason}` : ""}, so please don't ship ${one ? "this book" : "these books"}:</p>
+                     ${bookList(items)}
+                     <p>${one ? "It's" : "They're"} back on sale on Xar Books.</p>
+                     ${link("/account/sales", "Open your sales")}`
+                );
+            })
         );
     });
 
