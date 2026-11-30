@@ -9,6 +9,7 @@ import { requireUserId } from "../utils/auth";
 import { Params, appUrl, readJson } from "../utils/http";
 import { cancelOrderWithRefund, createCheckoutSession, releaseOrder, syncCheckout } from "../utils/orderPayment";
 import { blockedUserIds } from "../utils/blockedUsers";
+import { emailOrderPlaced, emailOrderShipped } from "../utils/orderEmails";
 
 const ADDRESS_FIELDS = [
     "fullName",
@@ -143,6 +144,7 @@ export const createOrder = async (req: NextRequest) => {
     });
 
     if (paymentMethod === "COD") {
+        emailOrderPlaced(order.id);
         return NextResponse.json({ success: true, message: "Order placed", data: order }, { status: 201 });
     }
 
@@ -334,10 +336,12 @@ export const updateSellingStatus = async (req: NextRequest, { id }: Params) => {
         item.status = status;
     });
     order.orderStatus = overallStatus(order.items);
-    if (order.orderStatus === "shipped" && !order.shippedAt){
+    const justShipped = order.orderStatus === "shipped" && !order.shippedAt;
+    if (justShipped) {
         order.shippedAt = new Date();
     }
     await order.save();
+    if (justShipped) emailOrderShipped(order.id);
 
     return NextResponse.json({
         success: true,

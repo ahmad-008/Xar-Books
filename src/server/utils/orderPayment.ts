@@ -4,6 +4,7 @@ import { getStripe } from "../config/stripe";
 import { IOrder, Order } from "../models/Order";
 import { Product } from "../models/Product";
 import { AppError } from "./AppError";
+import { emailOrderPlaced } from "./orderEmails";
 
 const toCents = (amount: number) => Math.round(amount * 100);
 
@@ -107,10 +108,11 @@ export const syncCheckout = async (order: HydratedDocument<IOrder>) => {
     const session = await getStripe().checkout.sessions.retrieve(order.stripeSessionId);
 
     if(session.payment_status === "paid"){
-        await Order.updateOne(
+        const paid = await Order.findOneAndUpdate(
             {_id: order._id, paymentStatus: "pending"},
             { $set: {paymentStatus: "paid", paymentIntentId: paymentIntentOf(session)}}
         );
+        if (paid) emailOrderPlaced(order.id);
     } else if (session.status === "expired"){
         await releaseOrder(order._id);
     } else {

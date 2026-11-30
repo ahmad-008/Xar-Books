@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { getStripe } from "../config/stripe";
 import { Order } from "../models/Order";
 import { markOrderRefunded, releaseOrder } from "../utils/orderPayment";
+import { emailOrderPlaced } from "../utils/orderEmails";
 
 const reject = (message: string) => NextResponse.json({ success: false, message }, { status: 400 });
 
@@ -30,10 +31,11 @@ export const stripeWebhook = async (req: NextRequest) => {
     if (event.type === "checkout.session.completed" && event.data.object.payment_status === "paid") {
         const session = event.data.object;
         const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
-        await Order.updateOne(
+        const paid = await Order.findOneAndUpdate(
             { stripeSessionId: session.id, paymentStatus: "pending" },
             { $set: { paymentStatus: "paid", paymentIntentId } }
         );
+        if (paid) emailOrderPlaced(paid.id);
     }
 
     if (event.type === "checkout.session.expired") {
