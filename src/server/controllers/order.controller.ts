@@ -9,7 +9,7 @@ import { requireUserId } from "../utils/auth";
 import { Params, appUrl, readJson } from "../utils/http";
 import { cancelOrderWithRefund, createCheckoutSession, releaseOrder, syncCheckout } from "../utils/orderPayment";
 import { blockedUserIds } from "../utils/blockedUsers";
-import { emailBooksRejected, emailOrderPlaced, emailOrderShipped } from "../utils/orderEmails";
+import { emailBooksRejected, emailOrderPlaced, emailOrderShipped, emailSellersCancelled } from "../utils/orderEmails";
 
 const ADDRESS_FIELDS = [
     "fullName",
@@ -189,6 +189,7 @@ export const cancelOrder = async (req: NextRequest, { id }: Params) => {
     }
 
     const order = await cancelOrderWithRefund(id, userId);
+    await emailSellersCancelled(id, "by the buyer");
     const message = order.paymentStatus === "refunded"
         ? "Order cancelled. Your refund is on its way"
         : "Order cancelled";
