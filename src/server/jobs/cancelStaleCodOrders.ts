@@ -2,6 +2,7 @@ import mongoose, {Types} from "mongoose";
 import {connectDB} from "../config/db";
 import {Order} from "../models/Order";
 import {Product} from "../models/Product";
+import {emailOrderCancelled} from "../utils/orderEmails";
 
 const STALE_DAYS = 7;
 
@@ -35,7 +36,10 @@ export const cancelStaleCodOrders = async () => {
 
     let cancelled = 0;
     for (const {_id} of orders){
-        if (await cancelCodOrder(_id)) cancelled++;
+        if (await cancelCodOrder(_id)) {
+            cancelled++;
+            await emailOrderCancelled(_id.toString(), `it wasn't shipped within ${STALE_DAYS} days`);
+        }
     }
     return cancelled;
 

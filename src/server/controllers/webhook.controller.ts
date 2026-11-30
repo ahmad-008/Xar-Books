@@ -3,7 +3,7 @@ import Stripe from "stripe";
 import { getStripe } from "../config/stripe";
 import { Order } from "../models/Order";
 import { markOrderRefunded, releaseOrder } from "../utils/orderPayment";
-import { emailOrderPlaced } from "../utils/orderEmails";
+import { emailOrderCancelled, emailOrderPlaced, emailOrderRefunded } from "../utils/orderEmails";
 
 const reject = (message: string) => NextResponse.json({ success: false, message }, { status: 400 });
 
@@ -48,9 +48,9 @@ export const stripeWebhook = async (req: NextRequest) => {
     if (event.type === "charge.refunded" && event.data.object.refunded){
         const intent = event.data.object.payment_intent;
         const paymentIntentId = typeof intent === "string" ? intent : intent?.id;
-        if(paymentIntentId) {
-            await markOrderRefunded(paymentIntentId);
-        }
+        const refunded = paymentIntentId ? await markOrderRefunded(paymentIntentId) : null;
+        if (refunded?.cancelled) await emailOrderCancelled(refunded.orderId);
+        else if (refunded) await emailOrderRefunded(refunded.orderId);
     }
 
     return NextResponse.json({ received: true });

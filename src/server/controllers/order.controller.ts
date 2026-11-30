@@ -9,7 +9,7 @@ import { requireUserId } from "../utils/auth";
 import { Params, appUrl, readJson } from "../utils/http";
 import { cancelOrderWithRefund, createCheckoutSession, releaseOrder, syncCheckout } from "../utils/orderPayment";
 import { blockedUserIds } from "../utils/blockedUsers";
-import { emailOrderPlaced, emailOrderShipped } from "../utils/orderEmails";
+import { emailBooksRejected, emailOrderPlaced, emailOrderShipped } from "../utils/orderEmails";
 
 const ADDRESS_FIELDS = [
     "fullName",
@@ -357,6 +357,7 @@ export const rejectSellingOrder = async (req: NextRequest, {id}: Params) => {
         throw new AppError("Order not found", 404);
     }
 
+    let justShipped = false;
     const order = await mongoose.connection.transaction(async (session)=> {
         const order = await Order.findOne({_id: id, "items.seller": userId}).session(session);
 
@@ -391,6 +392,10 @@ export const rejectSellingOrder = async (req: NextRequest, {id}: Params) => {
             order.totalAmount =roundMoney(order.itemsTotal + order.shippingTotal);
         }
         order.orderStatus = overallStatus(order.items);
+        justShipped = order.orderStatus === "shipped" && !order.shippedAt;
+        if (justShipped) {
+            order.shippedAt = new Date();
+        }
         await order.save({session});
 
         await Product.updateMany(
@@ -400,10 +405,10 @@ export const rejectSellingOrder = async (req: NextRequest, {id}: Params) => {
         );
 
         return order;
-
-
-
     });
+
+    await emailBooksRejected(order.id, userId);
+    if (justShipped) await emailOrderShipped(order.id);
 
     return NextResponse.json({
         success: true,
