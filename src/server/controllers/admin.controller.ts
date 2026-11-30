@@ -12,6 +12,7 @@ import { markDelivered } from "../jobs/autoConfirmDelivery";
 import { ActivityLog } from "../models/ActivityLog";
 import { logActivity } from "../utils/activity";
 import { cancelOrderWithRefund } from "../utils/orderPayment";
+import { emailOrderCancelled } from "../utils/orderEmails";
 
 
 const SALES_DAYS = 30;
@@ -234,6 +235,7 @@ export const adminCancelOrder = async (req: NextRequest, { id }: Params) => {
         throw new AppError("Only cash-on-delivery orders that are unpaid and haven't shipped can be cancelled", 400);
     }
     await logActivity(adminId, "cancel_order", id, `Order #${id.slice(-6)}`);
+    emailOrderCancelled(id);
 
       return NextResponse.json({ success: true, message });
 };
