@@ -10,10 +10,11 @@ import { Badge } from "@/components/ui/badge";
 import { BookLoader } from "@/lib/BookLoader";
 import { getErrorMessage } from "@/lib/getErrorMessage";
 import { STATUS_STYLES } from "@/lib/orderStatus";
-import { Order, useCancelOrderMutation, useConfirmReceivedMutation, useGetMyOrdersQuery, usePayOrderMutation } from "@/store/api";
+import { MyReview, Order, useCancelOrderMutation, useConfirmReceivedMutation, useGetMyOrdersQuery, useGetMyReviewsQuery, usePayOrderMutation } from "@/store/api";
 import { RootState } from "@/store/store";
 import NoData from "./NoData";
 import LoginRequired from "./LoginRequired";
+import RateSeller from "./RateSeller";
 
 const canCancel = (order: Order) =>
     order.orderStatus === "processing" &&
@@ -21,6 +22,17 @@ const canCancel = (order: Order) =>
 
 const canPay = (order: Order) =>
     order.paymentMethod === "Card" && order.paymentStatus === "pending" && order.orderStatus === "processing";
+
+const deliveredSellers = (order: Order) => {
+    const sellers = new Map<string, string[]>();
+    for (const item of order.items) {
+        if (item.status === "delivered") sellers.set(item.seller, [...(sellers.get(item.seller) ?? []), item.title]);
+    }
+    return [...sellers];
+};
+
+const ratingFor = (reviews: MyReview[], orderId: string, sellerId: string) =>
+    reviews.find((review) => review.order === orderId && review.seller === sellerId)?.rating;
 
 const paymentLabel = (order: Order) => {
     if (order.paymentStatus === "refunded") return "refunded";
@@ -33,6 +45,7 @@ export default function MyOrdersContent() {
     const { data, isLoading, isError } = useGetMyOrdersQuery(undefined, { skip: !user, refetchOnMountOrArgChange: true, });
     const [cancelOrder, { isLoading: isCancelling, originalArgs: cancellingId }] = useCancelOrderMutation();
     const [payOrder, { isLoading: isPaying, originalArgs: payingId }] = usePayOrderMutation();
+    const { data: myReviews } = useGetMyReviewsQuery(undefined, { skip: !user });
     const [confirmReceived,  {isLoading: isConfirming, originalArgs: confirmingId}] = useConfirmReceivedMutation();
 
     if (!user) {
@@ -194,6 +207,20 @@ export default function MyOrdersContent() {
                                 <span className="font-bold">Total ${order.totalAmount.toFixed(2)}</span>
                             </div>
                         </div>
+
+                        {deliveredSellers(order).length > 0 && (
+                            <div className="space-y-2 border-t pt-3">
+                                {deliveredSellers(order).map(([sellerId, books]) => (
+                                    <RateSeller
+                                        key={sellerId}
+                                        orderId={order._id}
+                                        sellerId={sellerId}
+                                        books={books}
+                                        myRating={ratingFor(myReviews?.data ?? [], order._id, sellerId)}
+                                    />
+                                ))}
+                            </div>
+                        )}
                     </li>
                 ))}
             </ul>

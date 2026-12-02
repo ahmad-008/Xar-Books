@@ -5,3 +5,4 @@ import "./Wishlist";
 import "./Order";
 import "./ActivityLog";
 
+import "./Review";

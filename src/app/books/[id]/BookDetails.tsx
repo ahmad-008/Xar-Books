@@ -1,5 +1,6 @@
 "use client";
 
+import SellerReviews from "@/app/components/SellerReviews";
 import { discountPercent } from "@/lib/discount";
 import { useState } from "react";
 import { useParams } from "next/navigation";
@@ -299,6 +300,7 @@ const BookDetailsPage = () => {
                                     <p className="font-medium">{typeof book.seller === "object" ? book.seller.name : "Seller"}</p>
                                 </div>
                             </div>
+                            <SellerReviews sellerId={sellerId} />
                         </CardContent>
                     </Card>
                 </div>
