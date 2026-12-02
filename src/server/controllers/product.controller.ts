@@ -84,6 +84,12 @@ export const getProducts = async (req: NextRequest) => {
     const filter: Record<string, unknown> = { isSold: false, seller: {$nin: await blockedUserIds()} };
 
 
+    const seller = query.get("seller");
+    if (seller) {
+        if (!isValidObjectId(seller)) throw new AppError("Seller not found", 404);
+        filter.seller = { $eq: seller, $nin: (filter.seller as { $nin: unknown[] }).$nin };
+    }
+
     const categories = toList(query.getAll("category"));
     if (categories.length) filter.category = { $in: categories };
 

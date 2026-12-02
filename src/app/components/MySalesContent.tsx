@@ -14,6 +14,7 @@ import { SellingOrder, useGetSellingOrdersQuery, useRejectSellingOrderMutation, 
 import { RootState } from "@/store/store";
 import NoData from "./NoData";
 import LoginRequired from "./LoginRequired";
+import SellerReviews from "./SellerReviews";
 
 const activeItems = (order: SellingOrder) => order.items.filter((item) => item.status !== "cancelled");
 
@@ -88,6 +89,10 @@ export default function MySalesContent() {
     return (
         <div className="space-y-6">
             <h1 className="text-2xl font-bold">My sales</h1>
+            <section className="rounded-lg border bg-white p-4 shadow-sm">
+                <h2 className="font-semibold">Your rating</h2>
+                <SellerReviews sellerId={user.id} showAllLink />
+            </section>
             <ul className="space-y-4">
                 {orders.map((order) => {
                     const action = nextAction(order);

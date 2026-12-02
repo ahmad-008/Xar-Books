@@ -82,6 +82,7 @@ export interface Product {
 
 export interface ProductFilters {
     search?: string;
+    seller?: string;
     category?: string[];
     condition?: string[];
     classType?: string[];
@@ -137,6 +138,8 @@ export interface OrderItem {
 }
 
 export interface SellerReviews {
+    sellerName: string;
+    memberSince?: string;
     average: number;
     count: number;
     reviews: { _id: string; rating: number; comment: string; createdAt: string; buyerName: string }[];
@@ -301,6 +304,7 @@ export const api = createApi({
             query: (filters) => {
                 const params = new URLSearchParams();
                 if (filters.search) params.set("search", filters.search);
+                if (filters.seller) params.set("seller", filters.seller);
                 filters.category?.forEach((value) => params.append("category", value));
                 filters.condition?.forEach((value) => params.append("condition", value));
                 filters.classType?.forEach((value) => params.append("classType", value));
@@ -495,8 +499,8 @@ export const api = createApi({
             query: (body) => ({ url: "/users/me/password", method: "PATCH", body }),
         }),
 
-        getSellerReviews: builder.query<{ success: boolean; data: SellerReviews }, string>({
-            query: (sellerId) => `/sellers/${sellerId}/reviews`,
+        getSellerReviews: builder.query<{ success: boolean; data: SellerReviews }, { sellerId: string; limit?: number }>({
+            query: ({ sellerId, limit = 3 }) => `/sellers/${sellerId}/reviews?limit=${limit}`,
             providesTags: ["Review"],
         }),
 

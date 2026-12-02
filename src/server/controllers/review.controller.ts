@@ -2,6 +2,7 @@ import { isValidObjectId, Types } from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { Order } from "../models/Order";
 import { Review } from "../models/Review";
+import { User } from "../models/User";
 import { AppError } from "../utils/AppError";
 import { requireUserId } from "../utils/auth";
 import { Params, readJson } from "../utils/http";
@@ -55,22 +56,30 @@ export const getMyReviews = async (req: NextRequest) => {
     return NextResponse.json({ success: true, data: reviews });
 };
 
-export const getSellerReviews = async (_req: NextRequest, { id }: Params) => {
+export const getSellerReviews = async (req: NextRequest, { id }: Params) => {
     if (!isValidObjectId(id)) {
         throw new AppError("Seller not found", 404);
     }
+
+    const seller = await User.findOne({ _id: id, isBlocked: { $ne: true } }).select("name createdAt").lean();
+    if (!seller) {
+        throw new AppError("Seller not found", 404);
+    }
+    const limit = Math.min(50, Math.max(1, Math.floor(Number(req.nextUrl.searchParams.get("limit"))) || 10));
 
     const [summary, reviews] = await Promise.all([
         Review.aggregate<{ average: number; count: number }>([
             { $match: { seller: new Types.ObjectId(id) } },
             { $group: { _id: null, average: { $avg: "$rating" }, count: { $sum: 1 } } },
         ]),
-        Review.find({ seller: id }).sort({ createdAt: -1 }).limit(10).populate("buyer", "name").lean(),
+        Review.find({ seller: id }).sort({ createdAt: -1 }).limit(limit).populate("buyer", "name").lean(),
     ]);
 
     return NextResponse.json({
         success: true,
         data: {
+            sellerName: seller.name,
+            memberSince: (seller as { createdAt?: Date }).createdAt,
             average: summary[0] ? Math.round(summary[0].average * 10) / 10 : 0,
             count: summary[0]?.count ?? 0,
             reviews: reviews.map((review) => ({

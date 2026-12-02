@@ -1,10 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useGetSellerReviewsQuery } from "@/store/api";
 import Stars from "./Stars";
 
-export default function SellerReviews({ sellerId }: { sellerId: string }) {
-    const { data } = useGetSellerReviewsQuery(sellerId, { skip: !sellerId });
+interface SellerReviewsProps {
+    sellerId: string;
+    limit?: number;
+    showAllLink?: boolean;
+}
+
+export default function SellerReviews({ sellerId, limit = 3, showAllLink = false }: SellerReviewsProps) {
+    const { data } = useGetSellerReviewsQuery({ sellerId, limit }, { skip: !sellerId });
     const reviews = data?.data;
 
     if (!reviews || reviews.count === 0) {
@@ -13,13 +20,13 @@ export default function SellerReviews({ sellerId }: { sellerId: string }) {
 
     return (
         <div className="mt-3 space-y-3">
-            <div className="flex items-center gap-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
                 <Stars rating={reviews.average} />
                 <span className="font-medium">{reviews.average.toFixed(1)}</span>
                 <span className="text-gray-500">({reviews.count} {reviews.count === 1 ? "review" : "reviews"})</span>
             </div>
             <ul className="space-y-3">
-                {reviews.reviews.slice(0, 3).map((review) => (
+                {reviews.reviews.map((review) => (
                     <li key={review._id} className="border-t pt-3 text-sm">
                         <div className="flex flex-wrap items-center gap-2">
                             <Stars rating={review.rating} size="h-3 w-3" />
@@ -30,6 +37,11 @@ export default function SellerReviews({ sellerId }: { sellerId: string }) {
                     </li>
                 ))}
             </ul>
+            {showAllLink && reviews.count > reviews.reviews.length && (
+                <Link href={`/sellers/${sellerId}`} className="text-sm text-primary hover:underline">
+                    See all {reviews.count} reviews
+                </Link>
+            )}
         </div>
     );
 }

@@ -297,10 +297,10 @@ const BookDetailsPage = () => {
                                     <User2 className="h-6 w-6 text-orange-600" />
                                 </div>
                                 <div>
-                                    <p className="font-medium">{typeof book.seller === "object" ? book.seller.name : "Seller"}</p>
+                                    <Link href={`/sellers/${sellerId}`} className="font-medium hover:underline">{typeof book.seller === "object" ? book.seller.name : "Seller"}</Link>
                                 </div>
                             </div>
-                            <SellerReviews sellerId={sellerId} />
+                            <SellerReviews sellerId={sellerId} showAllLink />
                         </CardContent>
                     </Card>
                 </div>
