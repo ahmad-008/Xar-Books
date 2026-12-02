@@ -35,7 +35,7 @@ export default function EditListingContent({doneUrl="/account/selling-products"}
 
     const canEdit = sellerId === user.id || user.role === "admin";
     if (isError || !product || !canEdit) {
-        return <NoData message="Listing not found" description="This book doesn't exist or isn't yours." />;
+        return <NoData message="Listing not found" description={user.role === "admin" ? "This book doesn't exist." : "This book doesn't exist or isn't yours."} />;
     }
 
     if (product.isSold) {
@@ -43,7 +43,7 @@ export default function EditListingContent({doneUrl="/account/selling-products"}
             <div className="space-y-4 text-center">
                 <NoData message="This book is sold" description="A sold book can't be edited." />
                 <Button asChild className="rounded-md normal-case tracking-normal">
-                    <Link href={doneUrl}>Back to my listings</Link>
+                    <Link href={doneUrl}>{doneUrl === "/admin/books" ? "Back to all books" : "Back to my listings"}</Link>
                 </Button>
             </div>
         );
