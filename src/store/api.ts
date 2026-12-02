@@ -145,6 +145,16 @@ export interface SellerReviews {
     reviews: { _id: string; rating: number; comment: string; createdAt: string; buyerName: string }[];
 }
 
+export interface LatestReview {
+    _id: string;
+    rating: number;
+    comment: string;
+    createdAt: string;
+    buyerName: string;
+    sellerId: string;
+    sellerName: string;
+}
+
 export interface MyReview {
     order: string;
     seller: string;
@@ -504,6 +514,11 @@ export const api = createApi({
             providesTags: ["Review"],
         }),
 
+        getLatestReviews: builder.query<{ success: boolean; data: LatestReview[] }, void>({
+            query: () => "/reviews/latest",
+            providesTags: ["Review"],
+        }),
+
         getMyReviews: builder.query<{ success: boolean; data: MyReview[] }, void>({
             query: () => "/reviews/mine",
             providesTags: ["Review"],
@@ -525,6 +540,7 @@ export const api = createApi({
 export const {
     useGetSellerReviewsQuery,
     useGetMyReviewsQuery,
+    useGetLatestReviewsQuery,
     useCreateReviewMutation,
     useGetAdminStatsQuery,
     useRemoveProductMutation,
