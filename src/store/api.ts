@@ -136,6 +136,18 @@ export interface OrderItem {
     
 }
 
+export interface SellerReviews {
+    average: number;
+    count: number;
+    reviews: { _id: string; rating: number; comment: string; createdAt: string; buyerName: string }[];
+}
+
+export interface MyReview {
+    order: string;
+    seller: string;
+    rating: number;
+}
+
 export type PaymentMethod = "COD" | "Card";
 export interface Order {
     _id: string;
@@ -247,7 +259,7 @@ export const api = createApi({
         baseUrl: BASE_URL,
         credentials: "include",
     }),
-    tagTypes: ["User", "Product", "Cart", "Wishlist", "Order"],
+    tagTypes: ["User", "Product", "Cart", "Wishlist", "Order", "Review"],
     endpoints: (builder) => ({
 
         register: builder.mutation<AuthResponse, { name: string; email: string; password: string; agreeTerms: boolean }>({
@@ -483,6 +495,21 @@ export const api = createApi({
             query: (body) => ({ url: "/users/me/password", method: "PATCH", body }),
         }),
 
+        getSellerReviews: builder.query<{ success: boolean; data: SellerReviews }, string>({
+            query: (sellerId) => `/sellers/${sellerId}/reviews`,
+            providesTags: ["Review"],
+        }),
+
+        getMyReviews: builder.query<{ success: boolean; data: MyReview[] }, void>({
+            query: () => "/reviews/mine",
+            providesTags: ["Review"],
+        }),
+
+        createReview: builder.mutation<MessageResponse, { orderId: string; sellerId: string; rating: number; comment: string }>({
+            query: (body) => ({ url: "/reviews", method: "POST", body }),
+            invalidatesTags: ["Review"],
+        }),
+
         sendContactMessage: builder.mutation<MessageResponse, { name: string; email: string; subject?: string; message: string }>({
             query: (body) => ({ url: "/contact", method: "POST", body }),
         }),
@@ -492,6 +519,9 @@ export const api = createApi({
 });
 
 export const {
+    useGetSellerReviewsQuery,
+    useGetMyReviewsQuery,
+    useCreateReviewMutation,
     useGetAdminStatsQuery,
     useRemoveProductMutation,
     useGetAdminOrdersQuery,
