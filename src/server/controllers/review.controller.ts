@@ -92,3 +92,35 @@ export const getSellerReviews = async (req: NextRequest, { id }: Params) => {
         },
     });
 };
+
+export const getLatestReviews = async () => {
+    const reviews = await Review.find({ comment: { $ne: "" } })
+        .sort({ createdAt: -1 })
+        .limit(20)
+        .populate("buyer", "name isBlocked")
+        .populate("seller", "name isBlocked")
+        .lean();
+
+    type Person = { _id: Types.ObjectId; name: string; isBlocked?: boolean } | null;
+    const visible = reviews
+        .filter((review) => {
+            const buyer = review.buyer as unknown as Person;
+            const seller = review.seller as unknown as Person;
+            return buyer && seller && !buyer.isBlocked && !seller.isBlocked;
+        })
+        .slice(0, 6)
+        .map((review) => {
+            const seller = review.seller as unknown as NonNullable<Person>;
+            return {
+                _id: review._id,
+                rating: review.rating,
+                comment: review.comment,
+                createdAt: (review as { createdAt?: Date }).createdAt,
+                buyerName: (review.buyer as unknown as NonNullable<Person>).name.split(" ")[0],
+                sellerId: seller._id,
+                sellerName: seller.name,
+            };
+        });
+
+    return NextResponse.json({ success: true, data: visible });
+};

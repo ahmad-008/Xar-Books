@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import NewBooks from "./components/NewBooks";
+import LatestReviews from "./components/LatestReviews";
 import { Card, CardContent } from "@/components/ui/card";
 
 
@@ -172,6 +173,8 @@ export default function Home() {
       >
         <Link href='/books'>Explore All Books</Link>
       </Button>
+
+      <LatestReviews />
 
 
 
