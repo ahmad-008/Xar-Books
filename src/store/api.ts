@@ -184,7 +184,7 @@ export interface AdminOrder extends Omit<Order, "items">{
 export interface AdminActivity {
     _id: string;
     admin: {name: string} | null;
-    action: "remove_book"| "block_user" | "unblock_user" | "cancel_order" | "deliver_order" | "edit_book";
+    action: "remove_book"| "block_user" | "unblock_user" | "cancel_order" | "deliver_order" | "edit_book" | "hide_review" | "unhide_review";
     targetId :string;
     label: string;
     createdAt: string;
@@ -205,6 +205,17 @@ interface AdminOrdersResponse{
     success: boolean;
     data: AdminOrder[];
     pagination: { page: number; limit: number; total: number; pages: number };
+}
+
+export interface AdminReview {
+    _id: string;
+    rating: number;
+    comment: string;
+    hidden: boolean;
+    createdAt: string;
+    order: string;
+    buyer: { _id: string; name: string; email: string } | null;
+    seller: { _id: string; name: string } | null;
 }
 
 export interface AdminUser{
@@ -417,6 +428,16 @@ export const api = createApi({
             providesTags: ["Order"],
         }),
 
+        getAdminReviews: builder.query<{ success: boolean; data: AdminReview[]; pagination: { page: number; limit: number; total: number; pages: number } }, { page: number; hiddenOnly: boolean }>({
+            query: ({ page, hiddenOnly }) => `/admin/reviews?page=${page}${hiddenOnly ? "&hidden=true" : ""}`,
+            providesTags: ["Review"],
+        }),
+
+        setReviewHidden: builder.mutation<MessageResponse, { id: string; hidden: boolean }>({
+            query: ({ id, hidden }) => ({ url: `/admin/reviews/${id}`, method: "PATCH", body: { hidden } }),
+            invalidatesTags: ["Review"],
+        }),
+
         getAdminUsers: builder.query<AdminUsersResponse, {search: string; page: number}>({
             query: ({search, page}) => {
                 const params = new URLSearchParams({page: String(page)});
@@ -538,6 +559,8 @@ export const api = createApi({
 });
 
 export const {
+    useGetAdminReviewsQuery,
+    useSetReviewHiddenMutation,
     useGetSellerReviewsQuery,
     useGetMyReviewsQuery,
     useGetLatestReviewsQuery,

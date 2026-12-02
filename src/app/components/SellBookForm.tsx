@@ -157,6 +157,12 @@ export default function SellBookForm({product, doneUrl = "/account/selling-produ
         }
     };
 
+    const isAdminPage = doneUrl === "/admin/books";
+    const heading = isAdminPage ? (isEditing ? "Edit book" : "Add a book") : (isEditing ? "Edit your listing" : "Sell your book");
+    const subheading = isAdminPage
+        ? (isEditing ? "Update the photos, details or price of this book." : "Fill in the details and add clear photos of the book.")
+        : (isEditing ? "Update the photos, details or price of your book." : "Fill in the details and add clear photos of your book.");
+
     const onInvalid = () => {
         if (images.length === 0) setImageError("Add at least one photo");
     };
@@ -165,10 +171,8 @@ export default function SellBookForm({product, doneUrl = "/account/selling-produ
 
         <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-8 rounded-lg border bg-white p-6 shadow-sm" >
             <div>
-                <h1 className="text-2xl font-bold" >{isEditing ? "Edit your listing" : "Sell your book"}</h1>
-                <p className="text-sm text-gray-600">
-                    {isEditing ? "Update the photos, details or price of your book." : "Fill in the details and add clear photos of your book."}
-                </p>
+                <h1 className="text-2xl font-bold" >{heading}</h1>
+                <p className="text-sm text-gray-600">{subheading}</p>
             </div>
 
             <section className="space-y-3" >

@@ -10,6 +10,7 @@ import { deleteImages, escapeRegex } from "./product.controller";
 import { cancelCodOrder } from "../jobs/cancelStaleCodOrders";
 import { markDelivered } from "../jobs/autoConfirmDelivery";
 import { ActivityLog } from "../models/ActivityLog";
+import { Review } from "../models/Review";
 import { logActivity } from "../utils/activity";
 import { cancelOrderWithRefund } from "../utils/orderPayment";
 import { emailOrderCancelled, emailSellersCancelled } from "../utils/orderEmails";
@@ -281,4 +282,50 @@ export const getActivity = async (req: NextRequest)=> {
         data: activity,
         pagination: {page, limit, total, pages: Math.ceil(total / limit)},
     });
+};
+export const getAdminReviews = async (req: NextRequest) => {
+    await requireAdmin(req);
+    const query = req.nextUrl.searchParams;
+    const filter: Record<string, unknown> = {};
+    if (query.get("hidden") === "true") filter.hidden = true;
+
+    const page = Math.max(1, Math.floor(Number(query.get("page"))) || 1);
+    const limit = 20;
+
+    const [reviews, total] = await Promise.all([
+        Review.find(filter)
+            .sort({ createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .populate("buyer", "name email")
+            .populate("seller", "name")
+            .lean(),
+        Review.countDocuments(filter),
+    ]);
+
+    return NextResponse.json({
+        success: true,
+        data: reviews,
+        pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+    });
+};
+
+export const setReviewHidden = async (req: NextRequest, { id }: Params) => {
+    const adminId = await requireAdmin(req);
+    const { hidden } = await readJson(req);
+
+    if (typeof hidden !== "boolean") {
+        throw new AppError("Choose hide or show", 400);
+    }
+    if (!isValidObjectId(id)) {
+        throw new AppError("Review not found", 404);
+    }
+
+    const review = await Review.findByIdAndUpdate(id, { $set: { hidden } });
+    if (!review) {
+        throw new AppError("Review not found", 404);
+    }
+    await logActivity(adminId, hidden ? "hide_review" : "unhide_review", id, review.comment.slice(0, 60) || `${review.rating} stars`);
+
+    return NextResponse.json({ success: true, message: hidden ? "Review hidden" : "Review shown again" });
 };

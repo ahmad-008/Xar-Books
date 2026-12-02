@@ -6,6 +6,7 @@ export interface IReview {
     buyer: Types.ObjectId;
     rating: number;
     comment: string;
+    hidden: boolean;
 }
 
 const reviewSchema = new Schema<IReview>(
@@ -15,6 +16,7 @@ const reviewSchema = new Schema<IReview>(
         buyer: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
         rating: { type: Number, required: true, min: 1, max: 5 },
         comment: { type: String, trim: true, maxlength: 500, default: "" },
+        hidden: { type: Boolean, default: false },
     },
     { timestamps: true }
 );

@@ -15,6 +15,8 @@ const ACTION_TEXT: Record<Activity["action"], string> = {
     cancel_order: "Cancelled an order",
     deliver_order: "Marked an order delivered",
     edit_book: "Edited a book",
+    hide_review: "Hid a review",
+    unhide_review: "Showed a review again",
 };
 
 export default function AdminActivity() {

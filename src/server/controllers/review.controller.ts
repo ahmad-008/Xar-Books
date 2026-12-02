@@ -69,10 +69,10 @@ export const getSellerReviews = async (req: NextRequest, { id }: Params) => {
 
     const [summary, reviews] = await Promise.all([
         Review.aggregate<{ average: number; count: number }>([
-            { $match: { seller: new Types.ObjectId(id) } },
+            { $match: { seller: new Types.ObjectId(id), hidden: { $ne: true } } },
             { $group: { _id: null, average: { $avg: "$rating" }, count: { $sum: 1 } } },
         ]),
-        Review.find({ seller: id }).sort({ createdAt: -1 }).limit(limit).populate("buyer", "name").lean(),
+        Review.find({ seller: id, hidden: { $ne: true } }).sort({ createdAt: -1 }).limit(limit).populate("buyer", "name").lean(),
     ]);
 
     return NextResponse.json({
@@ -94,7 +94,7 @@ export const getSellerReviews = async (req: NextRequest, { id }: Params) => {
 };
 
 export const getLatestReviews = async () => {
-    const reviews = await Review.find({ comment: { $ne: "" } })
+    const reviews = await Review.find({ comment: { $ne: "" }, hidden: { $ne: true } })
         .sort({ createdAt: -1 })
         .limit(20)
         .populate("buyer", "name isBlocked")
