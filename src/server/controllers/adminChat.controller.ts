@@ -37,7 +37,9 @@ const readMessages = (input: unknown): Content[] => {
 
 export const adminChat = async (req: NextRequest) => {
     const adminId = await requireAdmin(req);
-    await rateLimit(`admin-chat:${adminId}`, 30, 10);
+    await rateLimit(`admin-chat-min:${adminId}`, 5, 1);
+    await rateLimit(`admin-chat-day:${adminId}`, 100, 24 * 60);
+    await rateLimit("admin-chat-day:all", 200, 24 * 60);
 
     const { messages } = await readJson(req);
     const contents = readMessages(messages);
@@ -45,6 +47,7 @@ export const adminChat = async (req: NextRequest) => {
     let models = [process.env.GEMINI_MODEL || "gemini-3.8-flash", process.env.GEMINI_FALLBACK_MODEL || "gemini-3.6-flash"];
 
     const ask = async () => {
+        let quotaUsedUp = false;
         for (const model of models) {
             try {
                 const response = await gemini().models.generateContent({ model, contents, config });
@@ -52,7 +55,11 @@ export const adminChat = async (req: NextRequest) => {
                 return response;
             } catch (error) {
                 console.error(`Gemini (${model}) failed:`, error instanceof Error ? error.message : error);
+                if ((error as { status?: number }).status === 429) quotaUsedUp = true;
             }
+        }
+        if (quotaUsedUp) {
+            throw new AppError("The assistant has reached its usage limit. Please try again later", 429);
         }
         throw new AppError("The assistant is busy right now. Please try again in a minute", 503);
     };
