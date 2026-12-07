@@ -207,6 +207,11 @@ interface AdminOrdersResponse{
     pagination: { page: number; limit: number; total: number; pages: number };
 }
 
+export interface ChatMessage {
+    role: "user" | "model";
+    text: string;
+}
+
 export interface AdminReview {
     _id: string;
     rating: number;
@@ -428,6 +433,10 @@ export const api = createApi({
             providesTags: ["Order"],
         }),
 
+        adminChat: builder.mutation<{ success: boolean; reply: string }, ChatMessage[]>({
+            query: (messages) => ({ url: "/admin/chat", method: "POST", body: { messages } }),
+        }),
+
         getAdminReviews: builder.query<{ success: boolean; data: AdminReview[]; pagination: { page: number; limit: number; total: number; pages: number } }, { page: number; hiddenOnly: boolean }>({
             query: ({ page, hiddenOnly }) => `/admin/reviews?page=${page}${hiddenOnly ? "&hidden=true" : ""}`,
             providesTags: ["Review"],
@@ -559,6 +568,7 @@ export const api = createApi({
 });
 
 export const {
+    useAdminChatMutation,
     useGetAdminReviewsQuery,
     useSetReviewHiddenMutation,
     useGetSellerReviewsQuery,
